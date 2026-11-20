@@ -453,8 +453,8 @@ function pgCards(k){
    ['匯出 Excel','按「匯出 CSV（Excel 可開）」'+PN(1)+'，會匯出<b>目前篩選出來</b>的工作。','要全部工作請到「⚙️ 系統設定」按「匯出全部工作 CSV」。',
     R(`<span class="muted" style="flex:1">共 12 項</span>`+PN(1)+B('匯出 CSV（Excel 可開）','hl'))+W(R('<span class="muted">📄 qa_planner_2026-11-14.csv</span>'))]],
   stats:[
-   ['選年份','按「← 2025／2027 →」'+PN(1)+'切換年份，上方 4 張卡是整年的原定、完成、延遲、未完成。','',
-    R(PN(1)+B('← 2025','hl')+'<b>2026 年</b>'+B('2027 →'))+`<div class="k4" style="margin-top:6px"><div>原定<b>43</b></div><div>完成<b style="color:var(--green)">5</b></div><div>延遲<b style="color:var(--amber)">1</b></div><div>未完成<b style="color:var(--red)">38</b></div></div>`],
+   ['選期間','上方切換「年度／每季／每月」'+PN(1)+'，再選年份、第幾季或幾月；◀ ▶ 跳上一期／下一期。','年度、每季：每月一列；每月：依分類一列，看哪一類最常延遲。',
+    R(PN(1)+`<span class="sg hl"><span>年度</span><span class="on">每季</span><span>每月</span></span>`+B('◀')+B('2026 年 ▾')+B('第 4 季 ▾')+B('▶'))+`<div class="k4" style="margin-top:6px"><div>原定<b>43</b></div><div>完成<b style="color:var(--green)">5</b></div><div>延遲<b style="color:var(--amber)">1</b></div><div>未完成<b style="color:var(--red)">38</b></div></div>`],
    ['看懂每月表格','每一列是一個月：原定＝原本期限在這個月的工作；<b>延遲</b>'+PN(1)+'＝完成日晚於原本期限（按過延期也算）。','完成率＝該月原定工作中已完成的比例；綠色長條越長越好。',
     W(R(`<span style="width:30px">月份</span><span style="flex:1">原定</span><span style="flex:1">完成</span><span style="flex:1">延遲</span><span>完成率</span>`,'color:var(--muted)')+R(`<span style="width:30px">11月</span><span style="flex:1">20</span><span style="flex:1">5</span><span style="flex:1">${PN(1)}<b class="hl" style="color:var(--amber);padding:0 3px">1</b></span><b>25%</b>`,'margin-top:4px')+R(`<span class="bar"><i style="display:block;height:100%;width:25%;background:var(--green);border-radius:3px"></i></span>`,'margin-top:4px'))],
    ['管理審查用','按「匯出統計 CSV」'+PN(1)+'，用 Excel 打開就能貼進管理審查報告。','',
@@ -608,19 +608,45 @@ function statRows(y){
     out.push({m,plan:P.length,done:D.length,ontime:D.length-late.length,late:late.length,open:open.length,over:open.filter(t=>t.due<td).length,rate:P.length?Math.round(D.length/P.length*100):null,future:ms>td}); }
   return out;
 }
-function rStats(){
-  const R=statRows(stY), T=R.reduce((a,r)=>({plan:a.plan+r.plan,done:a.done+r.done,ontime:a.ontime+r.ontime,late:a.late+r.late,open:a.open+r.open}),{plan:0,done:0,ontime:0,late:0,open:0});
-  const DU=live().filter(t=>{const o=t.origDue||t.due;return o.slice(0,4)===String(stY)&&o<=today();}), dd=DU.filter(t=>t.status==='已完成').length, tr=DU.length?Math.round(dd/DU.length*100):null, pct=v=>v===null?'—':v+'%';
-  $('#app').innerHTML=`<h1>工作統計分析</h1><div class="muted small" style="margin-bottom:12px">計畫（原本期限）vs 實際（完成日期）・可用於管理審查</div>
-  <div class="card"><div class="row" style="margin-bottom:10px"><button onclick="stY--;rStats()">← ${stY-1}</button><b style="font-size:17px">${stY} 年</b><button onclick="stY++;rStats()">${stY+1} →</button><span class="spacer"></span><button onclick="exportStats()">匯出統計 CSV</button></div>
-   <div class="kpi"><div class="k blue" style="cursor:default"><div class="kl">原定工作</div><div class="kn">${T.plan}</div><div class="ks">依原本期限計算</div></div><div class="k green" style="cursor:default"><div class="kl">實際完成</div><div class="kn">${T.done}</div><div class="ks">已到期工作完成率 ${pct(tr)}</div></div><div class="k amber" style="cursor:default"><div class="kl">延遲完成</div><div class="kn">${T.late}</div><div class="ks">完成日晚於原本期限</div></div><div class="k red" style="cursor:default"><div class="kl">尚未完成</div><div class="kn">${T.open}</div><div class="ks">含還沒到期的工作</div></div></div>
-   <div style="overflow-x:auto"><table><thead><tr><th>月份</th><th class="num">原定</th><th class="num">完成</th><th class="num">準時</th><th class="num">延遲</th><th class="num">未完成</th><th class="num">完成率</th><th style="width:28%"></th></tr></thead><tbody>
-   ${R.map(r=>`<tr style="${r.future&&!r.plan?'color:#a8b1c6':''}"><td style="white-space:nowrap">${r.m} 月</td><td class="num">${r.plan}</td><td class="num">${r.done}</td><td class="num">${r.ontime}</td><td class="num" style="${r.late?'color:var(--amber);font-weight:700':''}">${r.late}</td><td class="num" style="${r.over?'color:var(--red);font-weight:700':''}">${r.open}${r.over?`（逾期 ${r.over}）`:''}</td><td class="num"><b>${pct(r.rate)}</b></td><td>${r.rate===null?'':`<div class="bar" aria-hidden="true"><i style="width:${r.rate}%"></i></div>`}</td></tr>`).join('')}
-   </tbody></table></div>
-   <div class="notice small">・<b>延遲完成</b>＝完成日期晚於「原本期限」，就算中間按過「延期」也算延遲。<br>・<b>完成率</b>＝該月原定工作中，已完成的比例。<br>・定期工作只會產生到「下個月」，所以更後面的月份還沒有資料是正常的。<br>・刪除的工作不列入統計。</div></div>`;
+let stMode='year', stQ=Math.floor((+today().slice(5,7)-1)/3)+1, stM=+today().slice(5,7);
+function sumOf(P){ const td=today(), D=P.filter(t=>t.status==='已完成'), late=D.filter(t=>t.doneDate>(t.origDue||t.due)), open=P.filter(t=>t.status!=='已完成');
+  return {plan:P.length,done:D.length,ontime:D.length-late.length,late:late.length,open:open.length,over:open.filter(t=>t.due<td).length,rate:P.length?Math.round(D.length/P.length*100):null}; }
+function stRange(){ const y=stY;
+  if(stMode==='quarter'){ const m0=(stQ-1)*3+1; return {from:`${y}-${p2(m0)}-01`,to:mEnd(`${y}-${p2(m0+2)}-01`),label:`${y} 年第 ${stQ} 季（${m0}～${m0+2} 月）`,file:`${y}Q${stQ}`}; }
+  if(stMode==='month') return {from:`${y}-${p2(stM)}-01`,to:mEnd(`${y}-${p2(stM)}-01`),label:`${y} 年 ${stM} 月`,file:`${y}-${p2(stM)}`};
+  return {from:`${y}-01-01`,to:`${y}-12-31`,label:`${y} 年`,file:`${y}`}; }
+function stView(){
+  const g=stRange(), L=live(), inR=t=>{const o=t.origDue||t.due;return o>=g.from&&o<=g.to;}, P=L.filter(inR), td=today();
+  let rows, head;
+  if(stMode==='month'){ head='分類'; const cats=[...new Set(P.map(t=>t.category))].sort((x,y)=>CATS.indexOf(x)-CATS.indexOf(y));
+    rows=cats.map(c=>Object.assign({label:c,future:false},sumOf(P.filter(t=>t.category===c)))).sort((x,y)=>y.late-x.late||y.plan-x.plan); }
+  else { head='月份'; const ms=stMode==='quarter'?[0,1,2].map(i=>(stQ-1)*3+1+i):Array.from({length:12},(_,i)=>i+1);
+    rows=ms.map(m=>{const f=`${stY}-${p2(m)}-01`,e=mEnd(f);return Object.assign({label:m+' 月',key:`${stY}-${p2(m)}`,future:f>td},sumOf(P.filter(t=>{const o=t.origDue||t.due;return o>=f&&o<=e;})));}); }
+  const T=sumOf(P), DU=P.filter(t=>(t.origDue||t.due)<=td), dd=DU.filter(t=>t.status==='已完成').length, tr=DU.length?Math.round(dd/DU.length*100):null;
+  return {g,rows,head,T,tr};
 }
-function exportStats(){const R=statRows(stY);const rows=[['月份','原定','完成','準時','延遲','未完成','完成率'],...R.map(r=>[`${stY}-${p2(r.m)}`,r.plan,r.done,r.ontime,r.late,r.open,r.rate===null?'':r.rate+'%'])];
-  download('﻿'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n'),`qa_planner_stats_${stY}.csv`,'text/csv;charset=utf-8');}
+function stMove(n){ if(stMode==='year') stY+=n; else if(stMode==='quarter'){ stQ+=n; if(stQ<1){stQ=4;stY--;} if(stQ>4){stQ=1;stY++;} } else { stM+=n; if(stM<1){stM=12;stY--;} if(stM>12){stM=1;stY++;} } rStats(); }
+function rStats(){
+  const {g,rows:R,head,T,tr}=stView(), pct=v=>v===null?'—':v+'%', cy=+today().slice(0,4);
+  const years=[...new Set([cy-3,cy-2,cy-1,cy,cy+1,stY,...live().map(t=>+(t.origDue||t.due).slice(0,4))])].filter(Boolean).sort((a,b)=>a-b);
+  const segB=(k,n)=>`<button class="${stMode===k?'on':''}" onclick="stMode='${k}';rStats()">${n}</button>`;
+  $('#app').innerHTML=`<h1>工作統計分析</h1><div class="muted small" style="margin-bottom:12px">計畫（原本期限）vs 實際（完成日期）・可用於管理審查</div>
+  <div class="card"><div class="row" style="margin-bottom:12px"><div class="seg" role="tablist" style="margin:0">${segB('year','年度')}${segB('quarter','每季')}${segB('month','每月')}</div>
+   <button aria-label="上一期" onclick="stMove(-1)">◀</button><select style="width:auto" aria-label="年份" onchange="stY=+this.value;rStats()">${years.map(y=>`<option value="${y}" ${y===stY?'selected':''}>${y} 年</option>`).join('')}</select>
+   ${stMode==='quarter'?`<select style="width:auto" aria-label="季" onchange="stQ=+this.value;rStats()">${[1,2,3,4].map(q=>`<option value="${q}" ${q===stQ?'selected':''}>第 ${q} 季</option>`).join('')}</select>`:''}
+   ${stMode==='month'?`<select style="width:auto" aria-label="月份" onchange="stM=+this.value;rStats()">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===stM?'selected':''}>${i+1} 月</option>`).join('')}</select>`:''}
+   <button aria-label="下一期" onclick="stMove(1)">▶</button><span class="spacer"></span><button onclick="exportStats()">匯出統計 CSV</button></div>
+   <div class="small muted" style="margin:-4px 0 10px">目前期間：<b style="color:var(--ink)">${g.label}</b></div>
+   <div class="kpi"><div class="k blue" style="cursor:default"><div class="kl">原定工作</div><div class="kn">${T.plan}</div><div class="ks">依原本期限計算</div></div><div class="k green" style="cursor:default"><div class="kl">實際完成</div><div class="kn">${T.done}</div><div class="ks">已到期工作完成率 ${pct(tr)}</div></div><div class="k amber" style="cursor:default"><div class="kl">延遲完成</div><div class="kn">${T.late}</div><div class="ks">完成日晚於原本期限</div></div><div class="k red" style="cursor:default"><div class="kl">尚未完成</div><div class="kn">${T.open}</div><div class="ks">含還沒到期的工作</div></div></div>
+   <div style="overflow-x:auto"><table><thead><tr><th>${head}</th><th class="num">原定</th><th class="num">完成</th><th class="num">準時</th><th class="num">延遲</th><th class="num">未完成</th><th class="num">完成率</th><th style="width:28%"></th></tr></thead><tbody>
+   ${R.length?R.map(r=>`<tr style="${r.future&&!r.plan?'color:#a8b1c6':''}"><td style="white-space:nowrap">${esc(r.label)}</td><td class="num">${r.plan}</td><td class="num">${r.done}</td><td class="num">${r.ontime}</td><td class="num" style="${r.late?'color:var(--amber);font-weight:700':''}">${r.late}</td><td class="num" style="${r.over?'color:var(--red);font-weight:700':''}">${r.open}${r.over?`（逾期 ${r.over}）`:''}</td><td class="num"><b>${pct(r.rate)}</b></td><td>${r.rate===null?'':`<div class="bar" aria-hidden="true"><i style="width:${r.rate}%"></i></div>`}</td></tr>`).join(''):`<tr><td colspan="8" class="empty">這段期間沒有工作</td></tr>`}
+   ${R.length>1?`<tr style="font-weight:700;border-top:2px solid var(--line)"><td>合計</td><td class="num">${T.plan}</td><td class="num">${T.done}</td><td class="num">${T.ontime}</td><td class="num">${T.late}</td><td class="num">${T.open}</td><td class="num">${pct(T.rate)}</td><td></td></tr>`:''}
+   </tbody></table></div>
+   <div class="notice small">・<b>延遲完成</b>＝完成日期晚於「原本期限」，就算中間按過「延期」也算延遲。<br>・<b>完成率</b>＝原定工作中已完成的比例。${stMode==='month'?'<br>・「每月」依<b>分類</b>列出，延遲最多的排最前面。':''}<br>・定期工作只會產生到「下個月」，所以更後面的月份還沒有資料是正常的。<br>・刪除的工作不列入統計。</div></div>`;
+}
+function exportStats(){ const {g,rows:R,head,T}=stView(); const rr=r=>[r.plan,r.done,r.ontime,r.late,r.open,r.rate===null?'':r.rate+'%'];
+  const rows=[['期間',g.label],[head,'原定','完成','準時','延遲','未完成','完成率'],...R.map(r=>[r.key||r.label,...rr(r)]),['合計',...rr(T)]];
+  download('﻿'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n'),`qa_planner_stats_${g.file}.csv`,'text/csv;charset=utf-8');}
 
 /* ---------- 檔案（IndexedDB，只存在這台裝置這個瀏覽器） ---------- */
 const FMAX=20*1024*1024; let _db=null;
