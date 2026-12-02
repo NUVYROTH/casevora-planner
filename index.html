@@ -143,7 +143,7 @@ button.pillnew{border-radius:999px;padding:8px 18px;font-weight:700}
 .gh{margin:14px 0 6px;font-size:14px;border-left:3px solid var(--gold);padding-left:6px}
 #guide ul,#guide ol{margin:6px 0;padding-left:22px;font-size:14px;line-height:1.8}
 .mo{display:none}
-@media(max-width:899px){.hm{display:none}.mo{display:block}td br.mo{display:inline}td .sm+br.mo+.sm{margin-top:4px}}
+@media(max-width:899px){.ptab td.act{white-space:normal!important;width:118px}.ptab td.act .sm{display:block;width:100%;margin:3px 0;white-space:nowrap}.hm{display:none}.mo{display:block}td br.mo{display:inline}td .sm+br.mo+.sm{margin-top:4px}}
 .gsteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px;align-items:stretch}
 .gs{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
 .gs .gt>b{display:block;font-size:15px;margin-bottom:4px}
@@ -323,10 +323,11 @@ function nextOf(task){
   const t=TPLS.find(x=>x.id===task.tplId); if(!t||!t.active) return null;
   const ds=occ(t,addDays(task.due,1),addDays(task.due,800)); return ds[0]?{t,d:ds[0]}:null;
 }
-function completeTask(id){
+function completeTask(id,d){
   const t=TASKS.find(x=>x.id===id); if(!t||t.status==='已完成') return;
-  t.status='已完成'; t.doneDate=today(); let msg='已完成 ✦';
-  if(t.kind==='regular'&&t.freq!=='每日'){ const nx=nextOf(t); if(nx&&nx.d>=mStart(today())){ const k=nx.t.id+'|'+nx.d; if(!TASKS.some(x=>x.key===k)){ TASKS.push(mk(nx.t,nx.d)); msg='已完成 ✦ 已產生下一期（'+md(nx.d)+'）'; } else msg='已完成 ✦ 下一期（'+md(nx.d)+'）已在清單'; } }
+  d=(d&&validD(d)&&d<=today())?d:today();
+  t.status='已完成'; t.doneDate=d; let msg=d===today()?'已完成 ✦':'已記錄完成日 '+md(d)+' ✦';
+  if(t.kind==='regular'&&t.freq!=='每日'){ const nx=nextOf(t); if(nx&&nx.d>=mStart(today())){ const k=nx.t.id+'|'+nx.d; if(!TASKS.some(x=>x.key===k)){ TASKS.push(mk(nx.t,nx.d)); msg+=' 已產生下一期（'+md(nx.d)+'）'; } else msg+=' 下一期（'+md(nx.d)+'）已在清單'; } }
   persist(); flash(msg);
 }
 function undoComplete(id){const t=TASKS.find(x=>x.id===id); if(!t) return; t.status='進行中'; t.doneDate=''; persist();}
@@ -345,11 +346,14 @@ function go(k,after){ const run=()=>{dirty=false;cur=null;view=k;render();window
 function render(){ document.querySelectorAll('.ctip').forEach(x=>x.remove()); side(); ({home:rHome,cal:rCal,list:rList,stats:rStats,docs:rDocs,adhoc:rAdhoc,tpls:rTpls,trash:rTrash,sys:rSys,task:rTask,tplform:rTplForm}[view])(); }
 
 /* ---------- 共用元件 ---------- */
+function otBtn(t){ return t.status!=='已完成'&&t.due<today()?`<button class="sm" title="完成日記為期限 ${md(t.due)}" onclick="event.stopPropagation();completeTask('${t.id}','${t.due}');render()">期限當天已完成</button>`:''; }
+function fixDone(id){ const t=TASKS.find(x=>x.id===id); if(!t||t.status!=='已完成'||!(t.doneDate>t.due)) return; const old=t.doneDate;
+  askYN(`要把「${t.name}」的完成日從 ${md(old)} 改成期限當天 ${md(t.due)} 嗎？\n只有在你真的在期限當天做完時才改。`,()=>{ t.doneDate=t.due; if(!persist()){t.doneDate=old;return;} render(); flash('已記錄完成日 '+md(t.due)+' ✦'); },{yes:'改成期限當天'}); }
 function taskRow(t,o){o=o||{};const s=eff(t);
   const soon=s!=='已完成'&&s!=='逾期'&&t.due>today()&&t.due<=addDays(today(),t.remind??7);
   return `<div class="task s-${s} ${o.next?'next':''}" onclick="openTask('${t.id}')"><div class="mid"><div class="nm">${esc(t.name)}</div>
     <div class="sb"><span class="tag">${esc(t.category)}</span><span class="tag">${esc(t.freq||'單次')}</span>期限 ${md(t.due)}${t.doneDate?`・完成 ${md(t.doneDate)}`:''}${t.postpones&&t.postpones.length?`・延期 ${t.postpones.length} 次`:''}${soon?'・<b style="color:var(--amber)">即將到期</b>':''}</div></div>
-    <span class="badge b-${s}">${s}</span>${s!=='已完成'?`<button class="sm primary" onclick="event.stopPropagation();completeTask('${t.id}');render()">完成</button>`:''}</div>`;}
+    <span class="badge b-${s}">${s}</span>${s!=='已完成'?`<button class="sm primary" onclick="event.stopPropagation();completeTask('${t.id}');render()">完成</button> ${otBtn(t)}`:''}</div>`;}
 function byDue(a,b){return a.due.localeCompare(b.due)||a.name.localeCompare(b.name);}
 
 /* ---------- 工作總覽 ---------- */
@@ -369,11 +373,11 @@ function rHome(){
   <div class="hg"><div class="card"><div class="chd"><h2>最近 14 天完成數</h2><span class="small muted">依完成日期・單位：項</span></div><div class="chart">${barChart(L)}</div></div>
    <div class="card"><div class="chd"><h2>${+td.slice(5,7)} 月行事曆</h2><a href="#" class="small" onclick="calMode='month';calM=today().slice(0,7);go('cal');return false">開啟 →</a></div>${miniCal(L)}</div></div>
   <div class="hg"><div class="card"><div class="chd"><h2>待處理工作（${pend.length}）</h2><a href="#" class="small" onclick="setLf({range:'all',st:'未完成'});return false">看全部 →</a></div>
-    ${P.length?`<div style="overflow-x:auto"><table class="ptab"><thead><tr><th>工作名稱</th><th>狀態</th><th class="cdue">期限</th><th class="cfile">附件</th><th></th></tr></thead><tbody>${P.map(t=>{const s2=eff(t);return `<tr class="rw" onclick="openTask('${t.id}')"><td><div class="tn">${esc(t.name)}</div><div class="small muted">${esc(t.category)}・${esc(t.freq||'單次')}</div></td><td><span class="badge b-${s2}">${s2}</span></td><td class="cdue" style="white-space:nowrap">${md(t.due)}</td><td class="cfile" data-fc="${t.id}">—</td><td style="text-align:right;white-space:nowrap"><button class="sm primary" onclick="event.stopPropagation();completeTask('${t.id}');render()">完成</button> <button class="sm danger" onclick="event.stopPropagation();quickDel('${t.id}')">刪除</button></td></tr>`;}).join('')}</tbody></table></div>${pend.length>10?`<div class="small muted" style="margin-top:6px">只顯示前 10 項（逾期優先）</div>`:''}`:'<div class="empty">目前沒有逾期或即將到期的工作 ✓</div>'}</div>
+    ${P.length?`<div style="overflow-x:auto"><table class="ptab"><thead><tr><th>工作名稱</th><th>狀態</th><th class="cdue">期限</th><th class="cfile">附件</th><th></th></tr></thead><tbody>${P.map(t=>{const s2=eff(t);return `<tr class="rw" onclick="openTask('${t.id}')"><td><div class="tn">${esc(t.name)}</div><div class="small muted">${esc(t.category)}・${esc(t.freq||'單次')}</div></td><td><span class="badge b-${s2}">${s2}</span></td><td class="cdue" style="white-space:nowrap">${md(t.due)}</td><td class="cfile" data-fc="${t.id}">—</td><td class="act" style="text-align:right;white-space:nowrap"><button class="sm primary" onclick="event.stopPropagation();completeTask('${t.id}');render()">完成</button> ${otBtn(t)} <button class="sm danger" onclick="event.stopPropagation();quickDel('${t.id}')">刪除</button></td></tr>`;}).join('')}</tbody></table></div>${pend.length>10?`<div class="small muted" style="margin-top:6px">只顯示前 10 項（逾期優先）</div>`:''}`:'<div class="empty">目前沒有逾期或即將到期的工作 ✓</div>'}</div>
    <div class="card"><div class="chd"><h2>${td.slice(0,4)} 每月完成率</h2><a href="#" class="small" onclick="go('stats');return false">統計 →</a></div><div class="chart">${lineChart()}</div><div class="small muted">完成率＝該月原定工作中已完成的比例</div></div></div>
   <div class="card"><div class="chd"><h2 style="color:var(--green)">✓ 本月已完成（${doneM.length}）</h2>${doneM.length>15?`<a href="#" class="small" onclick="setLf({range:'month',st:'已完成'});return false">看全部 →</a>`:''}</div>
-   <div class="small muted" style="margin-bottom:6px">不小心按到「完成」→ 按「改回未完成」；本來就不用做 → 按「刪除」（會移到「最近刪除」，30 天內可還原）</div>
-   ${doneM.length?`<div style="overflow-x:auto"><table class="ptab"><thead><tr><th>工作名稱</th><th>完成日</th><th class="cdue">原本期限</th><th></th></tr></thead><tbody>${doneM.slice(0,15).map(t=>{const late=t.doneDate>(t.origDue||t.due);return `<tr class="rw" onclick="openTask('${t.id}')"><td><div class="tn">${esc(t.name)}</div><div class="small muted">${esc(t.category)}・${esc(t.freq||'單次')}</div></td><td style="white-space:nowrap">${md(t.doneDate)}${late?' <span class="badge b-待追蹤">延遲</span>':''}</td><td class="cdue" style="white-space:nowrap">${md(t.origDue||t.due)}</td><td style="text-align:right;white-space:nowrap"><button class="sm" onclick="event.stopPropagation();quickUndo('${t.id}')">改回未完成</button> <button class="sm danger" onclick="event.stopPropagation();quickDel('${t.id}')">刪除</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">本月還沒有完成的工作</div>'}</div>
+   <div class="small muted" style="margin-bottom:6px">其實在期限當天做完、只是晚按 → 按「期限當天已完成」；不小心按到「完成」→ 按「改回未完成」；本來就不用做 → 按「刪除」（30 天內可在「最近刪除」還原）</div>
+   ${doneM.length?`<div style="overflow-x:auto"><table class="ptab"><thead><tr><th>工作名稱</th><th>完成日</th><th class="cdue">原本期限</th><th></th></tr></thead><tbody>${doneM.slice(0,15).map(t=>{const late=t.doneDate>(t.origDue||t.due);return `<tr class="rw" onclick="openTask('${t.id}')"><td><div class="tn">${esc(t.name)}</div><div class="small muted">${esc(t.category)}・${esc(t.freq||'單次')}</div></td><td style="white-space:nowrap">${md(t.doneDate)}${late?' <span class="badge b-待追蹤">延遲</span>':''}</td><td class="cdue" style="white-space:nowrap">${md(t.origDue||t.due)}</td><td class="act" style="text-align:right;white-space:nowrap">${t.doneDate>t.due?`<button class="sm" onclick="event.stopPropagation();fixDone('${t.id}')">期限當天已完成</button> `:''}<button class="sm" onclick="event.stopPropagation();quickUndo('${t.id}')">改回未完成</button> <button class="sm danger" onclick="event.stopPropagation();quickDel('${t.id}')">刪除</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">本月還沒有完成的工作</div>'}</div>
   <div class="card"><div class="flowh"><div><b>標準工作流程</b><br><span>用一致流程管理每一項品研工作</span></div><button onclick="openGuide()">查看使用說明 →</button></div>
    <div class="fsteps">${[['設定定期工作','在「定期工作設定」建立規則，系統自動產生本月與下個月的工作。'],['每日檢視','打開總覽看今日待辦、即將到期與逾期，逾期的優先處理。'],['執行與紀錄','上傳附件、寫工作紀錄；來不及時按「延期」並填寫原因。'],['完成確認','按「完成」記錄完成日，定期工作會自動產生下一期。'],['統計回顧','在「工作統計分析」看每月完成率，匯出 CSV 供管理審查。']].map(([t,d],i)=>`<div class="fstep"><div class="fno">STEP 0${i+1}</div><b>${t}</b><p>${d}</p></div>`).join('')}</div></div>
   <details class="card" id="guide"><summary>📖 使用說明（請務必閱讀・<span class="muted" style="font-weight:600">點這裡收合／展開</span>）</summary>
@@ -403,11 +407,11 @@ function guideSteps(){
     <div class="w"><div class="r"><span class="ck"></span><span class="ck on"></span><span style="flex:1">更新客訴統計表</span><span class="muted">每週五</span></div><div class="r" style="margin-top:4px"><span class="ck"></span><span class="ck on"></span><span style="flex:1">非追不可申報</span><span class="muted">每月 10 日前</span></div></div>
     <div class="r" style="margin-top:6px"><span class="btn">全選</span><span class="pn">2</span><span class="btn hl">停用選取</span></div>
     `],
-  ['每天看工作總覽','打開「🏠 工作總覽」，上面 4 張卡看今日待辦、即將到期、逾期與本月完成率。臨時要做的事，按右上角「＋ 新增工作」<span class="pn">1</span>，填名稱和日期就好。','下面的「待處理工作」逾期的排最前面，做完直接按「完成」<span class="pn">2</span>；本來就不用做的按「刪除」（30 天內可在「最近刪除」還原）。',
+  ['每天看工作總覽','打開「🏠 工作總覽」，上面 4 張卡看今日待辦、即將到期、逾期與本月完成率。臨時要做的事，按右上角「＋ 新增工作」<span class="pn">1</span>，填名稱和日期就好。','下面的「待處理工作」逾期的排最前面，做完直接按「完成」<span class="pn">2</span>；隔天才補按的，改按「期限當天已完成」，完成日會記成期限那天，不會被算延遲。',
    `<div class="r" style="justify-content:flex-end;margin-bottom:5px"><span class="pn">1</span><span class="btn p hl">＋ 新增工作</span></div><div class="k4"><div>今日<b>4</b></div><div>到期<b style="color:var(--amber)">7</b></div><div style="border-left-color:var(--red)">逾期<b style="color:var(--red)">3</b></div><div>完成率<b style="color:var(--green)">15%</b></div></div>
     <div class="w" style="margin-top:6px"><div class="r"><span style="flex:1;white-space:nowrap"><b>客訴統計表</b></span>${od}<span class="pn">2</span><span class="btn p hl">完成</span><span class="btn d">刪除</span></div><div class="r" style="margin-top:4px"><span style="flex:1;white-space:nowrap">HACCP 會議</span>${st}<span class="btn p">完成</span><span class="btn d">刪除</span></div></div>
     `],
-  ['按錯了怎麼辦','不小心按到「完成」：到首頁下方「✓ 本月已完成」按「改回未完成」<span class="pn">1</span>。','刪錯了：選單「🗑️ 最近刪除」勾選後按「還原」<span class="pn">2</span>（30 天內）。',
+  ['按錯了怎麼辦','不小心按到「完成」：到首頁下方「✓ 本月已完成」按「改回未完成」<span class="pn">1</span>。明明期限當天做完卻顯示「延遲」：同一列按「期限當天已完成」。','刪錯了：選單「🗑️ 最近刪除」勾選後按「還原」<span class="pn">2</span>（30 天內）。',
    `<div class="w"><div class="r" style="margin-bottom:4px"><b style="color:var(--green)">✓ 本月已完成</b></div><div class="r"><span style="flex:1;white-space:nowrap">非追申報</span><span class="bdg" style="background:var(--amber-s);color:var(--amber)">延遲</span><span class="pn">1</span><span class="btn hl">改回未完成</span></div></div>
     <div class="w"><div class="r" style="margin-bottom:4px"><b>🗑️ 最近刪除</b><span class="muted">剩 28 天</span></div><div class="r"><span class="ck on"></span><span style="flex:1;white-space:nowrap">病媒防治預約</span><span class="pn">2</span><span class="btn hl">還原</span></div></div>
     `],
@@ -448,7 +452,7 @@ function pgCards(k){
   list:[
    ['篩選與搜尋','用「期間／分類／狀態／頻率」下拉選單'+PN(1)+'篩出想看的工作，例如期間選「全部」＋狀態選「逾期」。','搜尋框'+PN(2)+'可以找工作名稱、分類、備註。',
     R(PN(1)+`<span class="btn hl">本月 ▾</span>`+sel('分類')+sel('狀態'))+R(PN(2)+`<span class="bar hl" style="height:14px;background:var(--bg)"></span>`,'margin-top:8px')],
-   ['處理工作','每一列右邊可以直接按「完成」'+PN(1)+'；點工作名稱進入內容頁，可延期、加附件、寫紀錄。','首頁數字卡（例如「逾期」）點下去，也會帶到這一頁並自動篩好。',
+   ['處理工作','每一列右邊可以直接按「完成」'+PN(1)+'；已過期限但其實當天做完的，按「期限當天已完成」。點工作名稱進入內容頁，可延期、加附件、寫紀錄。','首頁數字卡（例如「逾期」）點下去，也會帶到這一頁並自動篩好。',
     W(R(`<span style="flex:1;white-space:nowrap"><b>非追不可申報</b></span>`+bd('逾期','--red-s','--red')+PN(1)+B('完成','p hl'))+R(`<span style="flex:1;white-space:nowrap">HACCP 會議</span>`+bd('未開始','--gray-s','--muted')+B('完成','p'),'margin-top:4px'))],
    ['匯出 Excel','按「匯出 CSV（Excel 可開）」'+PN(1)+'，會匯出<b>目前篩選出來</b>的工作。','要全部工作請到「⚙️ 系統設定」按「匯出全部工作 CSV」。',
     R(`<span class="muted" style="flex:1">共 12 項</span>`+PN(1)+B('匯出 CSV（Excel 可開）','hl'))+W(R('<span class="muted">📄 qa_planner_2026-11-14.csv</span>'))]],
