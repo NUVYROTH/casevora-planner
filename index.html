@@ -407,7 +407,7 @@ function guideSteps(){
     <div class="w"><div class="r"><span class="ck"></span><span class="ck on"></span><span style="flex:1">更新客訴統計表</span><span class="muted">每週五</span></div><div class="r" style="margin-top:4px"><span class="ck"></span><span class="ck on"></span><span style="flex:1">非追不可申報</span><span class="muted">每月 10 日前</span></div></div>
     <div class="r" style="margin-top:6px"><span class="btn">全選</span><span class="pn">2</span><span class="btn hl">停用選取</span></div>
     `],
-  ['每天看工作總覽','打開「🏠 工作總覽」，上面 4 張卡看今日待辦、即將到期、逾期與本月完成率。臨時要做的事，按右上角「＋ 新增工作」<span class="pn">1</span>，填名稱和日期就好。','下面的「待處理工作」逾期的排最前面，做完直接按「完成」<span class="pn">2</span>；隔天才補按的，改按「期限當天已完成」，完成日會記成期限那天，不會被算延遲。',
+  ['每天看工作總覽','打開「🏠 工作總覽」，上面 4 張卡看今日待辦、即將到期、逾期與本月完成率。臨時要做的事，按右上角「＋ 新增工作」<span class="pn">1</span>，填名稱和日期就好。','下面的「待處理工作」逾期的排最前面，做完直接按「完成」<span class="pn">2</span>；隔天才補按的，改按「期限當天已完成」，完成日會記成期限那天（按過「延期」的仍算延遲）。本來就不用做的按「刪除」（30 天內可在「最近刪除」還原）。',
    `<div class="r" style="justify-content:flex-end;margin-bottom:5px"><span class="pn">1</span><span class="btn p hl">＋ 新增工作</span></div><div class="k4"><div>今日<b>4</b></div><div>到期<b style="color:var(--amber)">7</b></div><div style="border-left-color:var(--red)">逾期<b style="color:var(--red)">3</b></div><div>完成率<b style="color:var(--green)">15%</b></div></div>
     <div class="w" style="margin-top:6px"><div class="r"><span style="flex:1;white-space:nowrap"><b>客訴統計表</b></span>${od}<span class="pn">2</span><span class="btn p hl">完成</span><span class="btn d">刪除</span></div><div class="r" style="margin-top:4px"><span style="flex:1;white-space:nowrap">HACCP 會議</span>${st}<span class="btn p">完成</span><span class="btn d">刪除</span></div></div>
     `],
@@ -740,7 +740,7 @@ function addEvent(){
 function openTask(id){const t=TASKS.find(x=>x.id===id); if(!t||t.deleted) return; prev=view==='task'?prev:view; cur=JSON.parse(JSON.stringify(t)); dirty=false; view='task'; render(); window.scrollTo(0,0);}
 function rTask(){
   const t=cur, s=eff(t), done=t.status==='已完成'; side();
-  $('#app').innerHTML=`<div class="row" style="margin-bottom:12px"><button onclick="leaveTask()">← 返回</button><h1 style="margin:0 6px">工作內容</h1><span class="badge b-${s}">${s}</span><span class="spacer"></span>${done?`<button onclick="uncomplete()">改回未完成</button>`:`<button class="primary" onclick="doComplete()">完成</button><button onclick="postponeUI()">延期</button>`}<button onclick="dupTask()">複製</button><button class="danger" onclick="delTask()">刪除</button></div>
+  $('#app').innerHTML=`<div class="row" style="margin-bottom:12px"><button onclick="leaveTask()">← 返回</button><h1 style="margin:0 6px">工作內容</h1><span class="badge b-${s}">${s}</span><span class="spacer"></span>${done?`<button onclick="uncomplete()">改回未完成</button>`:`<button class="primary" onclick="doComplete()">完成</button>${t.due<today()?'<button onclick="doCompleteOT()" title="完成日記為期限當天">期限當天已完成</button>':''}<button onclick="postponeUI()">延期</button>`}<button onclick="dupTask()">複製</button><button class="danger" onclick="delTask()">刪除</button></div>
   <div class="card"><div class="grid">
    <div style="grid-column:1/-1"><label class="f">工作名稱</label><input type="text" value="${esc(t.name)}" oninput="setT('name',this.value)"></div>
    <div><label class="f">工作分類</label><select onchange="setT('category',this.value)">${[...new Set([...CATS,t.category])].map(c=>`<option ${t.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
@@ -771,6 +771,7 @@ function saveTask(){
   TASKS[i]=c; if(!persist()){TASKS[i]=old;return;} dirty=false; cur=null; view=prev; render(); flash('已儲存 ✦');
 }
 function doComplete(){ if(dirty){ const t=cur; if(!validTask(t)) return; saveTaskSilent(); } const id=cur.id; completeTask(id); dirty=false; cur=null; view=prev; render(); }
+function doCompleteOT(){ if(dirty){ if(!validTask(cur)) return; saveTaskSilent(); } const id=cur.id, x=TASKS.find(z=>z.id===id); completeTask(id,x.due); dirty=false; cur=null; view=prev; render(); }
 function saveTaskSilent(){const t=cur,i=TASKS.findIndex(x=>x.id===t.id);TASKS[i]=Object.assign({},TASKS[i],{name:t.name.trim(),category:t.category,due:t.due,remind:Number(t.remind),sop:t.sop,path:t.path,desc:t.desc,note:t.note});persist();}
 function uncomplete(){const id=cur.id; askYN('要把這項改回「未完成」嗎？\n完成日期會清除；已經自動產生的下一期不會被刪除。',()=>{undoComplete(id);dirty=false;cur=null;view=prev;render();flash('已改回未完成');},{yes:'改回未完成'});}
 function postponeUI(){
